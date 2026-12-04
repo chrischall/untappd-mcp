@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { runMcp } from '@chrischall/mcp-utils';
 import { VERSION } from './version.js';
+import { SERVER_INSTRUCTIONS } from './instructions.js';
 import { UntappdClient } from './client.js';
 import { registerBeerTools } from './tools/beer.js';
 import { registerBreweryTools } from './tools/brewery.js';
@@ -51,6 +52,8 @@ client.onApiCall((o) => {
 await runMcp({
   name: 'untappd-mcp',
   version: VERSION,
+  // How the tools fit together, sent at initialize (src/instructions.ts).
+  instructions: SERVER_INSTRUCTIONS,
   banner:
     '[untappd-mcp] This project was developed and is maintained by AI (Claude Opus 4.8). Use at your own discretion.',
   tools: [

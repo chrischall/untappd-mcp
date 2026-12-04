@@ -9,6 +9,13 @@ traffic, so treat undocumented field names as observations, not contracts.
 
 **One entry point:** `src/index.ts` (stdio, the npm/mcpb package).
 
+**Server instructions:** `src/instructions.ts` (`SERVER_INSTRUCTIONS`, passed to `runMcp`) tells the
+client once, at initialize, how the tools fit together: the one-call picks, the cache-first "have I
+had it?" tools and the syncs that fill them, and the ~100 calls/hour budget. A rule that binds one
+call (confirm flow, local-only favorites, rate-limit stops) stays on that tool's description as well,
+because a client that drops server instructions (mcp-host's aggregate connector) must still see it.
+`tests/server-boot.test.ts` checks the built server sends them and that every tool they name exists.
+
 ## Commands
 
 ```bash
