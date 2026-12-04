@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { SERVER_INSTRUCTIONS } from '../src/instructions.js';
 
 // End-to-end boot guard. Spawns the REAL built artifacts and confirms they
 // answer tools/list — exactly what an MCP host does at install time. Catches an
@@ -19,8 +20,11 @@ beforeAll(() => {
   }
 }, 120_000);
 
-/** Spawn an MCP stdio server, run initialize + tools/list, return tool names. */
-function listToolsViaStdio(entry: string, cwd: string): Promise<string[]> {
+/**
+ * Spawn an MCP stdio server, run initialize + tools/list, return the tool names
+ * and the `instructions` the initialize result carried.
+ */
+function listToolsViaStdio(entry: string, cwd: string): Promise<{ names: string[]; instructions: string | undefined }> {
   return new Promise((resolve, reject) => {
     const child = spawn('node', [entry], {
       cwd,
@@ -37,6 +41,7 @@ function listToolsViaStdio(entry: string, cwd: string): Promise<string[]> {
     });
     let out = '';
     let err = '';
+    let instructions: string | undefined;
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       reject(new Error(`timed out; stderr:\n${err}`));
@@ -47,16 +52,17 @@ function listToolsViaStdio(entry: string, cwd: string): Promise<string[]> {
       for (const line of out.split('\n')) {
         const t = line.trim();
         if (!t) continue;
-        let msg: { id?: number; result?: { tools?: { name: string }[] } };
+        let msg: { id?: number; result?: { tools?: { name: string }[]; instructions?: string } };
         try {
           msg = JSON.parse(t);
         } catch {
           continue;
         }
+        if (msg.id === 0 && msg.result) instructions = msg.result.instructions;
         if (msg.id === 1 && msg.result) {
           clearTimeout(timer);
           child.kill('SIGKILL');
-          resolve((msg.result.tools ?? []).map((x) => x.name));
+          resolve({ names: (msg.result.tools ?? []).map((x) => x.name), instructions });
           return;
         }
       }
@@ -92,17 +98,28 @@ describe('server boot (built artifacts)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'untappd-mcpb-'));
     try {
       copyFileSync(BUNDLE, join(dir, 'bundle.js'));
-      const tools = await listToolsViaStdio(join(dir, 'bundle.js'), dir);
+      const { names: tools, instructions } = await listToolsViaStdio(join(dir, 'bundle.js'), dir);
       expect(tools.length).toBeGreaterThanOrEqual(MIN_TOOLS);
       expect(tools).toContain('untappd_healthcheck');
+      expect(instructions).toBe(SERVER_INSTRUCTIONS);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 30_000);
 
   it('npm bin (dist/index.js) boots with node_modules and lists tools', async () => {
-    const tools = await listToolsViaStdio(BIN, ROOT);
+    const { names: tools, instructions } = await listToolsViaStdio(BIN, ROOT);
     expect(tools.length).toBeGreaterThanOrEqual(MIN_TOOLS);
     expect(tools).toContain('untappd_healthcheck');
+    // The server's MCP instructions reach the client at initialize (src/instructions.ts).
+    expect(instructions).toBe(SERVER_INSTRUCTIONS);
+  }, 30_000);
+
+  it('the server instructions name only tools the built server registers', async () => {
+    const { names } = await listToolsViaStdio(BIN, ROOT);
+    const registered = new Set(names);
+    const named = SERVER_INSTRUCTIONS.match(/untappd_[a-z_]+/g) ?? [];
+    expect(named.length).toBeGreaterThan(0);
+    for (const n of named) expect(registered.has(n), `${n} is not a registered tool`).toBe(true);
   }, 30_000);
 });
