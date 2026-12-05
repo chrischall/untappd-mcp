@@ -105,7 +105,7 @@
     "untappd_timezone": {
       "type": "string",
       "title": "Check-in Timezone",
-      "description": "IANA timezone (e.g. America/New_York) that check-ins are stamped with when the call doesn't pass timezone. Set it when the server runs somewhere other than the drinker's zone (e.g. a hosted connector, usually UTC). Defaults to the server process's zone.",
+      "description": "IANA timezone (e.g. America/New_York) that check-ins are stamped with when the call doesn't pass timezone. Set it when the server runs somewhere other than the drinker's zone (e.g. a hosted connector, usually UTC). Falls back to the fleet-wide MCP_USER_TZ, then the server process's zone.",
       "required": false
     },
     "untappd_rate_limit_per_hour": {

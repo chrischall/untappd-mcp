@@ -19,11 +19,12 @@ because a client that drops server instructions (mcp-host's aggregate connector)
 ## Commands
 
 ```bash
-npm run build        # tsc → dist/, then esbuild bundle → dist/bundle.js
-npm test             # vitest run
+npm run build        # tsc → dist/, then mcp-utils-bundle → dist/bundle.js
+npm test             # typecheck (src + tests, tsconfig.test.json) + vitest run
+npm run skills:check # the generated fleet sections in skills/*/SKILL.md are current (after a build)
 ```
 
-There is **no coverage threshold** in `vitest.config.ts` (reporters only) —
+There is **no coverage threshold** in `vitest.config.ts` (`defineFleetConfig`, reporters only) —
 unlike several sibling MCPs, a coverage drop will not fail CI here.
 
 ## Auth / session model
