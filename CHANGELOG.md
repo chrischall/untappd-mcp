@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.8.0](https://github.com/chrischall/untappd-mcp/compare/v2.7.0...v2.8.0) (2026-12-05)
+
+
+### Features
+
+* **server:** tell the client how the tools fit together, as MCP server instructions ([#279](https://github.com/chrischall/untappd-mcp/issues/279)) ([c844e7c](https://github.com/chrischall/untappd-mcp/commit/c844e7cd308efb35ed23a3c95b78d5b71026ce30))
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#281](https://github.com/chrischall/untappd-mcp/issues/281)) ([8ccb6e7](https://github.com/chrischall/untappd-mcp/commit/8ccb6e78be18b4067c6b739c9d58a70635b6d0fa))
+* **deps:** bump cross-spawn ([#280](https://github.com/chrischall/untappd-mcp/issues/280)) ([633fd15](https://github.com/chrischall/untappd-mcp/commit/633fd15e4102cb3cb29ed37e0fe3e7561fb6bba3))
+* **deps:** bump the production-dependencies group with 2 updates ([#272](https://github.com/chrischall/untappd-mcp/issues/272)) ([1fcef79](https://github.com/chrischall/untappd-mcp/commit/1fcef79fd010666fbbd82a255353fb6d157ade22))
+
 ## [2.7.0](https://github.com/chrischall/untappd-mcp/compare/v2.6.1...v2.7.0) (2026-11-07)
 
 
