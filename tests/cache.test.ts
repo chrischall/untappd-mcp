@@ -302,7 +302,7 @@ describe('syncCheckins on a page with items but no mappable rows', () => {
   it('backfill (first sync) raises a helpful shape error, not a TypeError', async () => {
     const cache = CheckinCache.open(':memory:');
     const { client } = fakeCheckinsClient(unmappable, { total: 3 });
-    const err = await syncCheckins(client, cache, 'mer', 5).catch((e: unknown) => e as Error);
+    const err = (await syncCheckins(client, cache, 'mer', 5).catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(McpToolError);
     expect(err.message).toMatch(/checkin_id/);
   });
@@ -312,7 +312,7 @@ describe('syncCheckins on a page with items but no mappable rows', () => {
     await seedCheckins(cache, 'mer', makeHistory(5));
     await cache.setState('mer', { newest_checkin_id: 5, backfill_complete: true, total_checkins: 5 });
     const { client } = fakeCheckinsClient(unmappable, { total: 5 });
-    const err = await syncCheckins(client, cache, 'mer', 5).catch((e: unknown) => e as Error);
+    const err = (await syncCheckins(client, cache, 'mer', 5).catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(McpToolError);
     expect(err.message).toMatch(/checkin_id/);
   });

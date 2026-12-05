@@ -32,7 +32,7 @@ function venue(id: number, count: number, name: string, lat: number, lng: number
 }
 function row(bid: number, rating: number, o: Partial<BreweryBeerRow> = {}): BreweryBeerRow {
   return {
-    brewery_id: BREWERY, bid, beer_name: `Beer ${bid}`, style: 'IPA - American', abv: 6, rating_score: rating, rating_count: 500,
+    brewery_id: BREWERY, bid, beer_name: `Beer ${bid}`, style: 'IPA - American', abv: 6, ibu: null, rating_score: rating, rating_count: 500,
     checkin_count: 1000, in_production: true, popularity_rank: null, fetched_at: new Date().toISOString(), ...o,
   };
 }
@@ -72,7 +72,7 @@ beforeEach(async () => {
     venue(200, 1, 'Angry Chair Brewing', ANGRY_CHAIR.lat, ANGRY_CHAIR.lng),
   ]);
   await cache.setListState(U, 'venues', { complete: true, total_count: 2, next_offset: null, last_synced_at: '2026-11-01T00:00:00.000Z' });
-  await cache.upsertWishlist(U, [{ bid: 7, beer_name: 'Beer 7', brewery_id: BREWERY, brewery_name: 'Coppertail Brewing Co.', note: null, created_at: '2026-01-01T00:00:00.000Z' }], '2026-11-01T00:00:00.000Z');
+  await cache.upsertWishlist(U, [{ bid: 7, beer_name: 'Beer 7', brewery_id: BREWERY, brewery_name: 'Coppertail Brewing Co.', style: null, abv: null, added_at: '2026-01-01T00:00:00.000Z' }], '2026-11-01T00:00:00.000Z');
   await seedList(STANDARD_LIST());
 });
 afterAll(async () => {
