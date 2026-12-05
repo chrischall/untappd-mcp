@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterAll } from 'vitest';
+import { describe, it, expect, vi, afterAll, afterEach } from 'vitest';
 import { UNTRUSTED_CONTENT_RULE } from '@chrischall/mcp-utils';
 import { UntappdClient } from '../src/client.js';
 import { registerBeerTools } from '../src/tools/beer.js';
@@ -221,7 +221,9 @@ describe('_meta.mint on tools/list', () => {
 });
 
 describe('untappd_activity_feed view: brief', () => {
-  const LINE = /^.+ — (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z|no date) — .+$/;
+  // The contract's date slot is a calendar date (YYYY-MM-DD) in the USER's zone, not an instant.
+  const LINE = /^.+ — (\d{4}-\d{2}-\d{2}|no date) — .+$/;
+  afterEach(() => vi.unstubAllEnvs());
 
   /** The brief answer: one minified text block, the fleet's untrusted envelope with the lines as `data`. */
   async function brief(args: Record<string, unknown> = {}): Promise<{ text: string; env: Record<string, any> }> {
@@ -232,7 +234,8 @@ describe('untappd_activity_feed view: brief', () => {
     return { text, env: JSON.parse(text) };
   }
 
-  it('answers one line per check-in: title — ISO date — status, each ≤ 120 chars', async () => {
+  it('answers one line per check-in: title — YYYY-MM-DD — status, each ≤ 120 chars', async () => {
+    vi.stubEnv('MCP_USER_TZ', 'America/New_York');
     get.mockResolvedValueOnce({
       checkins: {
         count: 3,
@@ -265,9 +268,18 @@ describe('untappd_activity_feed view: brief', () => {
       expect(l.length, l).toBeLessThanOrEqual(120);
       expect(l, l).toMatch(LINE);
     }
-    expect(lines[0]).toBe('hopfan: Sample IPA (Example Brewing) at Test Taproom — 2026-11-03T19:12:05Z — rated 4.25');
+    expect(lines[0]).toBe('hopfan: Sample IPA (Example Brewing) at Test Taproom — 2026-11-03 — rated 4.25');
     expect(lines[1]).toMatch(/^lagerlover: X+… — no date — not rated$/);
     expect(lines[2]).toBe('someone: a beer — no date — not rated');
+  });
+
+  it("dates a check-in by the user's calendar day (MCP_USER_TZ), not UTC's", async () => {
+    vi.stubEnv('MCP_USER_TZ', 'America/New_York');
+    // 02:30 UTC on Nov 4 is 21:30 on Nov 3 in New York.
+    get.mockResolvedValueOnce({
+      checkins: { items: [{ created_at: 'Wed, 04 Nov 2026 02:30:00 +0000', user: { user_name: 'hopfan' }, beer: { beer_name: 'Sample IPA' } }] },
+    });
+    expect((await brief()).env.data).toEqual(['hopfan: Sample IPA — 2026-11-03 — not rated']);
   });
 
   it('rides in the untrusted-data envelope, minified, note first: the names are written by other Untappd users', async () => {

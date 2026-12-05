@@ -153,6 +153,30 @@ describe('write tools (confirm-token gated)', () => {
     }
   });
 
+  it('checkin falls back to the fleet MCP_USER_TZ when neither timezone nor UNTAPPD_TIMEZONE is set', async () => {
+    process.env.MCP_USER_TZ = 'Asia/Kathmandu';
+    try {
+      const r = await harness.callTool('untappd_checkin', { bid: 100 });
+      const form = preview(r).form as Record<string, unknown>;
+      expect(form.timezone).toBe('Asia/Kathmandu');
+      expect(form.gmt_offset).toBe(5.75);
+    } finally {
+      delete process.env.MCP_USER_TZ;
+    }
+  });
+
+  it('UNTAPPD_TIMEZONE wins over MCP_USER_TZ', async () => {
+    process.env.UNTAPPD_TIMEZONE = 'Asia/Kolkata';
+    process.env.MCP_USER_TZ = 'Asia/Kathmandu';
+    try {
+      const r = await harness.callTool('untappd_checkin', { bid: 100 });
+      expect((preview(r).form as Record<string, unknown>).timezone).toBe('Asia/Kolkata');
+    } finally {
+      delete process.env.UNTAPPD_TIMEZONE;
+      delete process.env.MCP_USER_TZ;
+    }
+  });
+
   it('checkin rejects a rating that is not a 0.25 multiple', async () => {
     const r = await harness.callTool('untappd_checkin', { bid: 100, rating: 4.1 });
     expect((r as { isError?: boolean }).isError).toBe(true);

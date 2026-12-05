@@ -3,7 +3,8 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { confirmTokenParam, minifiedResult, toolAnnotations } from '@chrischall/mcp-utils';
 import type { UntappdClient } from '../client.js';
 import { CONFIRM_FLOW, confirmWrite } from './confirm.js';
-import { foodMeta, type MintIntent } from './hints.js';
+import type { MintIntent } from '@chrischall/mcp-utils/mint';
+import { foodMeta } from './hints.js';
 
 // The endpoint PATHS below are confirmed from the Untappd app's own JS bundle
 // (`friend/request`, `friend/accept`, `friend/reject`, `friend/remove`). The

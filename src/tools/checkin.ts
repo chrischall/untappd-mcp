@@ -16,9 +16,11 @@ import {
   minifiedResult,
   readEnvVar,
   readFileHead,
+  resolveUserTimeZone,
   sniffMimeBytes,
   toolAnnotations,
   UnreachableError,
+  zoneOffsetMinutes,
 } from '@chrischall/mcp-utils';
 import {
   blobStoreFromEnv,
@@ -184,29 +186,23 @@ const RatingSchema = z
   .max(5)
   .refine((r) => Math.round(r * 4) === r * 4, { message: 'rating must be a multiple of 0.25' });
 
-/** GMT offset in hours of an IANA zone at `at` (DST-aware), e.g. 5.5 for Asia/Kolkata. */
-function gmtOffsetHours(timeZone: string, at: Date): number {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
-    .formatToParts(at)
-    .find((p) => p.type === 'timeZoneName')?.value;
-  const m = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(name ?? '');
-  if (!m) return 0; // plain "GMT"
-  const hours = Number(m[2]) + Number(m[3] ?? 0) / 60;
-  return m[1] === '-' ? -hours : hours;
-}
-
 /**
  * The zone the check-in is stamped with: the caller's `timezone`, else
- * UNTAPPD_TIMEZONE, else the server process's own zone. The process zone is
+ * UNTAPPD_TIMEZONE, else the fleet's MCP_USER_TZ (which mcp-host can set per
+ * registration), else the server process's own zone. The process zone is
  * only right when the server runs on the drinker's own machine — a hosted
  * connector's process is typically UTC, which would stamp an evening check-in
  * into the next day.
  */
 function checkinTimezone(requested: string | undefined): { timezone: string; gmt_offset: number } {
   const timezone =
-    requested ?? readEnvVar('UNTAPPD_TIMEZONE') ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    requested ??
+    readEnvVar('UNTAPPD_TIMEZONE') ??
+    resolveUserTimeZone() ??
+    (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   try {
-    return { timezone, gmt_offset: gmtOffsetHours(timezone, new Date()) };
+    // Untappd's form takes the GMT offset in hours (5.5 for Asia/Kolkata), DST-aware.
+    return { timezone, gmt_offset: zoneOffsetMinutes(new Date(), timezone) / 60 };
   } catch {
     throw createHelpfulError(`Unknown timezone "${timezone}".`, {
       hint: 'Pass an IANA timezone name such as "America/New_York" or "Europe/London".',
@@ -527,7 +523,7 @@ export function registerCheckinTools(server: McpServer, client: UntappdClient): 
           .optional()
           .describe(
             "The drinker's IANA timezone (e.g. America/New_York), which sets the check-in's local time. Defaults to " +
-              "UNTAPPD_TIMEZONE, else the server's own zone — which on a hosted connector is usually UTC, so pass it " +
+              "UNTAPPD_TIMEZONE, else MCP_USER_TZ, else the server's own zone — which on a hosted connector is usually UTC, so pass it " +
               'when you know where the user is.',
           ),
         confirmToken: confirmTokenParam,

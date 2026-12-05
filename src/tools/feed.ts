@@ -15,7 +15,7 @@ const FEED_VIEW = z
   .describe(
     'Response shape: "compact" (default) projects each check-in to {id, user, beer, brewery, venue, rating, comment, ' +
       'toast/comment counts}; "full" returns Untappd\'s whole ~5 KB record; "brief" returns one line per check-in: ' +
-      '<user>: <beer> (<brewery>) at <venue> — <ISO date or "no date"> — <rated N|not rated>, inside the untrusted-data ' +
+      '<user>: <beer> (<brewery>) at <venue> — <YYYY-MM-DD in your zone, or "no date"> — <rated N|not rated>, inside the untrusted-data ' +
         'envelope as data: string[], with "-- " note lines ("-- none", "-- more").',
   );
 
@@ -37,7 +37,7 @@ export function registerFeedTools(server: McpServer, client: UntappdClient): voi
     },
     async ({ limit, max_id, view }) => {
       const data = await client.get('/checkin/recent', { limit, max_id });
-      if (view === 'brief') return { content: [{ type: 'text' as const, text: briefCheckins(data) }] };
+      if (view === 'brief') return briefCheckins(data);
       const v = resolveView(view, UNTAPPD_VIEWS);
       return viewResult(v, v === 'compact' ? compactCheckins(data) : data);
     },
