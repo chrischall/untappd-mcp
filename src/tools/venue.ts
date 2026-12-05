@@ -191,7 +191,7 @@ export function registerVenueTools(server: McpServer, client: UntappdClient, cac
         'Get the recent public check-ins at a venue by its id — who was there, what they drank, and their ratings. ' +
         'Page backwards with max_id (the pagination.max_id from a prior call). Cached locally for ' + TTL_HOURS + ' hours ' +
         'per venue + limit + max_id (cache.hit, fetched_at, expires_at); refresh:true re-fetches. Read-only.',
-      annotations: toolAnnotations({ title: 'Get recent check-ins at a venue', readOnly: true, idempotent: false, openWorld: true }),
+      annotations: toolAnnotations({ title: 'Get recent check-ins at a venue', readOnly: true, openWorld: true }),
       _meta: foodMeta('lookup'),
       inputSchema: z.object({
         venue_id: z.number().int().positive().describe('Untappd venue id'),

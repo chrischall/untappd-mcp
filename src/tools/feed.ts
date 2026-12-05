@@ -27,7 +27,7 @@ export function registerFeedTools(server: McpServer, client: UntappdClient): voi
       description:
         'Get your Untappd friend activity feed — the recent check-ins from people you follow, newest first. Page ' +
         'backwards with max_id (the pagination.max_id from a prior call). Read-only.',
-      annotations: toolAnnotations({ title: 'Get Untappd friend activity feed', readOnly: true, idempotent: false, openWorld: true }),
+      annotations: toolAnnotations({ title: 'Get Untappd friend activity feed', readOnly: true, openWorld: true }),
       _meta: foodMeta('whats-new', { canonical: true, aliases: ['beer', 'check-ins', 'friends drinking', 'what are my friends drinking', 'craft beer'] }),
       inputSchema: z.object({
         limit: z.number().int().min(1).max(50).optional().describe('Max check-ins (1–50, default 25)'),
