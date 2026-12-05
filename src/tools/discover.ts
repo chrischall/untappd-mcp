@@ -13,7 +13,7 @@ export function registerDiscoverTools(server: McpServer, client: UntappdClient):
       description:
         'Get the beers trending on Untappd right now, split into macro (big/widely-available) and micro ' +
         '(craft/independent) lists. Read-only.',
-      annotations: toolAnnotations({ title: 'Get trending beers', readOnly: true, idempotent: false, openWorld: true }),
+      annotations: toolAnnotations({ title: 'Get trending beers', readOnly: true, openWorld: true }),
       _meta: foodMeta('lookup', { aliases: ['popular beers', 'trending beers'] }),
       inputSchema: z.object({}),
     },
@@ -30,7 +30,7 @@ export function registerDiscoverTools(server: McpServer, client: UntappdClient):
       description:
         'Get your Untappd notifications — toasts, comments, friend requests, and badges earned on YOUR account, ' +
         'plus news items. Read-only.',
-      annotations: toolAnnotations({ title: 'Get your Untappd notifications', readOnly: true, idempotent: false, openWorld: true }),
+      annotations: toolAnnotations({ title: 'Get your Untappd notifications', readOnly: true, openWorld: true }),
       _meta: foodMeta('whats-new', { aliases: ['toasts', 'badges', 'friend requests', 'beer notifications'] }),
       inputSchema: z.object({
         limit: z.number().int().min(1).max(50).optional().describe('Max notifications (1–50, default 25)'),
@@ -50,7 +50,7 @@ export function registerDiscoverTools(server: McpServer, client: UntappdClient):
       description:
         'Get recent check-ins near a location (lat/lng) — what people are drinking nearby right now. Optionally ' +
         'widen the search radius. Read-only.',
-      annotations: toolAnnotations({ title: 'Get nearby Untappd check-ins', readOnly: true, idempotent: false, openWorld: true }),
+      annotations: toolAnnotations({ title: 'Get nearby Untappd check-ins', readOnly: true, openWorld: true }),
       _meta: foodMeta('lookup', { aliases: ['drinking nearby'] }),
       inputSchema: z.object({
         lat: z.number().min(-90).max(90).describe('Latitude of the location'),

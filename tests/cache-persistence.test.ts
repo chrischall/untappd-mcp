@@ -189,7 +189,8 @@ describe('cache persistence across processes (built server)', () => {
       // so the fresh process knows about them — and that 429's wait.
       expect(before.rate_limit).toMatchObject({ calls_last_hour: 4, last_429_at: expect.any(String) });
       // Wait out that 429's Retry-After (1s) so the guard lets B resume.
-      const until = Date.parse(before.rate_limit.blocked_until ?? before.rate_limit.last_429_at);
+      const rl = before.rate_limit as { blocked_until?: string; last_429_at: string };
+      const until = Date.parse(rl.blocked_until ?? rl.last_429_at);
       await new Promise((r) => setTimeout(r, Math.max(0, until - Date.now()) + 50));
       expect(before.users).toEqual([
         expect.objectContaining({ username: 'mer', cached_distinct_beers: 150, beers_offset: 150, coverage_complete: false }),

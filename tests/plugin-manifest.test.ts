@@ -1,24 +1,19 @@
-// Invariant: the Claude Code plugin manifest declares its MCP config under
-// `mcpServers` — the key Claude Code reads. `mcp` is an unknown field that
-// Claude Code ignores at load time (`claude plugin validate` warns on it); it
-// only appeared to work here because `./.mcp.json` is the default location.
+// Publish-time packaging invariants (the fleet /test kit): package.json files,
+// the plugin manifest's `mcpServers` key (Claude Code ignores `mcp`), .mcp.json
+// launching via npx, server.json's description limit and schema, manifest.json's
+// mcpb schema, and every version-bearing file registered with release-please.
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { checkPackaging, checkReleaseFiles } from '@chrischall/mcp-utils/test';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const manifest = JSON.parse(
-  readFileSync(join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'),
-) as Record<string, unknown>;
+const ROOT = join(import.meta.dirname, '..');
 
-describe('plugin manifest', () => {
-  it('declares its MCP config under mcpServers, not the ignored mcp key', () => {
-    expect(manifest).not.toHaveProperty('mcp');
-    expect(manifest.mcpServers).toBe('./.mcp.json');
+describe('packaging', () => {
+  it('meets the fleet packaging checks', () => {
+    expect(checkPackaging({ root: ROOT })).toEqual([]);
   });
 
-  it('points mcpServers at a file that exists', () => {
-    expect(existsSync(join(ROOT, manifest.mcpServers as string))).toBe(true);
+  it('registers every version-bearing file with release-please', () => {
+    expect(checkReleaseFiles({ root: ROOT, versionFiles: ['src/version.ts'] })).toEqual([]);
   });
 });

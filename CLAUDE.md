@@ -19,11 +19,12 @@ because a client that drops server instructions (mcp-host's aggregate connector)
 ## Commands
 
 ```bash
-npm run build        # tsc → dist/, then esbuild bundle → dist/bundle.js
-npm test             # vitest run
+npm run build        # tsc → dist/, then mcp-utils-bundle → dist/bundle.js
+npm test             # typecheck (src + tests, tsconfig.test.json) + vitest run
+npm run skills:check # the generated fleet sections in skills/*/SKILL.md are current (after a build)
 ```
 
-There is **no coverage threshold** in `vitest.config.ts` (reporters only) —
+There is **no coverage threshold** in `vitest.config.ts` (`defineFleetConfig`, reporters only) —
 unlike several sibling MCPs, a coverage drop will not fail CI here.
 
 ## Auth / session model
@@ -287,7 +288,7 @@ UNTAPPD_CLIENT_SECRET  login+writes  Mobile-app client secret
 UNTAPPD_DEVICE_ID      optional  Stable device UUID the token is keyed to
 UNTAPPD_UTV            optional  API version param (default 4.0.0)
 UNTAPPD_USER_AGENT     optional  Default mimics Untappd/4.7.13 (ios; iPadOS 26.5)
-UNTAPPD_TIMEZONE       optional  IANA zone check-ins are stamped with when the call passes no `timezone` (default: process zone — UTC on a hosted connector)
+UNTAPPD_TIMEZONE       optional  IANA zone check-ins are stamped with when the call passes no `timezone` (else the fleet `MCP_USER_TZ`, else the process zone — UTC on a hosted connector)
 UNTAPPD_PHOTO_DIR      optional  Allow-list dir(s) for untappd_checkin photo_path (default ~/Downloads/untappd-mcp — confined by default; bytes are always sniffed as JPEG/PNG, 15 MB cap)
 UNTAPPD_CACHE_DB       optional  Cache SQLite path (default ~/.untappd-mcp/checkins.db, owner-only 0600). LOCAL ONLY
 UNTAPPD_CACHE_DIR      optional  Cache directory instead of ~/.untappd-mcp (file is checkins.db); CACHE_DB wins

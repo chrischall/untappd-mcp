@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { annotationProblems, checkManifestRoster, listRegisteredTools, type ListedTool } from '@chrischall/mcp-utils/test';
 import { describe, it, expect } from 'vitest';
 import { UntappdClient } from '../src/client.js';
 import { registerBeerTools } from '../src/tools/beer.js';
@@ -17,81 +18,60 @@ import { registerFavoriteTools } from '../src/tools/favorites.js';
 import { registerTripTools } from '../src/tools/trip.js';
 import { registerMenuTools } from '../src/tools/menu.js';
 
-/**
- * Reads the REGISTERED config of every registrar `src/index.ts` wires up, so a
- * loop-registered tool (the four friend actions) is covered exactly like a
- * literal one — a `registerTool('<name>'` scan cannot see those, and they once
- * shipped unannotated because of it.
- */
-interface Ann {
-  readOnlyHint?: unknown;
-  destructiveHint?: unknown;
-  openWorldHint?: unknown;
-}
+const ROOT = join(import.meta.dirname, '..');
 
-function registeredAnnotations(): Record<string, Ann | undefined> {
-  const seen: Record<string, Ann | undefined> = {};
-  const server = {
-    registerTool: (name: string, cfg: { annotations?: Ann }) => {
-      seen[name] = cfg.annotations;
-    },
-  } as never;
+/**
+ * The REGISTERED tools of every registrar `src/index.ts` wires up, read off a
+ * real server's tools/list, so a loop-registered tool (the four friend actions)
+ * is covered exactly like a literal one — a `registerTool('<name>'` scan cannot
+ * see those, and they once shipped unannotated because of it.
+ */
+type Ann = NonNullable<ListedTool['annotations']>;
+let listed: ListedTool[] | undefined;
+async function registeredTools(): Promise<ListedTool[]> {
+  if (listed) return listed;
   const client = new UntappdClient();
   const cache = (() => {
     throw new Error('cache is never opened at registration time');
   }) as never;
-  registerBeerTools(server, client, cache);
-  registerBreweryTools(server, client);
-  registerVenueTools(server, client);
-  registerUserTools(server, client);
-  registerFeedTools(server, client);
-  registerResolveTools(server, client);
-  registerDiscoverTools(server, client);
-  registerFriendActionTools(server, client);
-  registerWishlistTools(server, client);
-  registerCheckinTools(server, client);
-  registerUtilityTools(server, client);
-  registerCacheTools(server, client, cache);
-  registerFavoriteTools(server, client, cache);
-  registerTripTools(server, client, cache);
-  registerMenuTools(server, client, cache);
-  return seen;
+  listed = await listRegisteredTools((server) => {
+    registerBeerTools(server, client, cache);
+    registerBreweryTools(server, client);
+    registerVenueTools(server, client);
+    registerUserTools(server, client);
+    registerFeedTools(server, client);
+    registerResolveTools(server, client);
+    registerDiscoverTools(server, client);
+    registerFriendActionTools(server, client);
+    registerWishlistTools(server, client);
+    registerCheckinTools(server, client);
+    registerUtilityTools(server, client);
+    registerCacheTools(server, client, cache);
+    registerFavoriteTools(server, client, cache);
+    registerTripTools(server, client, cache);
+    registerMenuTools(server, client, cache);
+  });
+  return listed;
+}
+async function registeredAnnotations(): Promise<Record<string, Ann | undefined>> {
+  return Object.fromEntries((await registeredTools()).map((t) => [t.name, t.annotations]));
 }
 
 describe('tool annotations', () => {
-  it('covers the full served surface (guards against a registrar being dropped here)', () => {
-    expect(Object.keys(registeredAnnotations())).toHaveLength(59);
+  it('covers the full served surface (guards against a registrar being dropped here)', async () => {
+    expect(await registeredTools()).toHaveLength(59);
   });
 
-  it('sets an explicit boolean readOnlyHint and openWorldHint on every tool', () => {
-    const missing = Object.entries(registeredAnnotations())
-      .filter(([, a]) => typeof a?.readOnlyHint !== 'boolean' || typeof a?.openWorldHint !== 'boolean')
-      .map(([name]) => name);
-    expect(missing).toEqual([]);
+  it('meets the fleet annotation rules (explicit booleans; no destructive or non-idempotent read)', async () => {
+    expect(annotationProblems(await registeredTools())).toEqual([]);
   });
 
-  // destructiveHint DEFAULTS TO TRUE when readOnlyHint is false, so a write that
-  // forgets it is indistinguishable from one that chose it.
-  it('sets an explicit boolean destructiveHint on every write', () => {
-    const undeclared = Object.entries(registeredAnnotations())
-      .filter(([, a]) => a?.readOnlyHint === false && typeof a?.destructiveHint !== 'boolean')
-      .map(([name]) => name);
-    expect(undeclared).toEqual([]);
-  });
-
-  it('never lets a read claim to be destructive', () => {
-    const contradictory = Object.entries(registeredAnnotations())
-      .filter(([, a]) => a?.readOnlyHint === true && a?.destructiveHint === true)
-      .map(([name]) => name);
-    expect(contradictory).toEqual([]);
-  });
-
-  it('marks every write that reaches another person destructive, even with a delete inverse', () => {
+  it('marks every write that reaches another person destructive, even with a delete inverse', async () => {
     // A check-in publishes to the public feed; a toast and a comment land in the
     // check-in owner's notifications (untappd_notifications lists "toasts,
     // comments, friend requests"). untappd_delete_checkin / untappd_delete_comment
     // / a second toast cannot un-notify anyone, so none of these has an inverse.
-    const ann = registeredAnnotations();
+    const ann = await registeredAnnotations();
     for (const name of [
       'untappd_checkin',
       'untappd_toast',
@@ -105,15 +85,15 @@ describe('tool annotations', () => {
     }
   });
 
-  it('keeps the wishlist pair additive — each is the other\'s inverse', () => {
-    const ann = registeredAnnotations();
+  it('keeps the wishlist pair additive — each is the other\'s inverse', async () => {
+    const ann = await registeredAnnotations();
     for (const name of ['untappd_wishlist_add', 'untappd_wishlist_remove']) {
       expect(ann[name], name).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     }
   });
 
-  it('holds the destructive set at its measured size', () => {
-    const destructive = Object.entries(registeredAnnotations())
+  it('holds the destructive set at its measured size', async () => {
+    const destructive = Object.entries(await registeredAnnotations())
       .filter(([, a]) => a?.readOnlyHint === false && a?.destructiveHint === true)
       .map(([name]) => name)
       .sort();
@@ -133,10 +113,7 @@ describe('tool annotations', () => {
     );
   });
 
-  it('lists exactly the served tools in manifest.json tools[]', () => {
-    const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8')) as {
-      tools: { name: string }[];
-    };
-    expect(manifest.tools.map((t) => t.name).sort()).toEqual(Object.keys(registeredAnnotations()).sort());
+  it('lists exactly the served tools in manifest.json tools[]', async () => {
+    expect(checkManifestRoster({ root: ROOT, registered: await registeredTools() })).toEqual([]);
   });
 });

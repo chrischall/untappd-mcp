@@ -5,6 +5,7 @@ import { createBlobStore, mintUploadSlot } from '@chrischall/mcp-utils/export';
 import { UntappdClient } from '../../src/client.js';
 import { registerCheckinTools } from '../../src/tools/checkin.js';
 import { createTestHarness } from '../helpers.js';
+import { confirmPreview } from '@chrischall/mcp-utils/test';
 
 // The photo routes a hosted deployment can use: inline base64 and an upload
 // slot read back from mcp-host's blob store. The store is real
@@ -88,8 +89,7 @@ afterEach(() => {
 
 /** Phase 1 (a preview that writes nothing), then phase 2 with its token. */
 async function confirmed(args: Record<string, unknown>) {
-  const p1 = parse(await harness.callTool('untappd_checkin', args));
-  expect(p1.status).toBe('confirmation-required');
+  const p1 = await confirmPreview(harness, 'untappd_checkin', args);
   expect(write).not.toHaveBeenCalled();
   expect(putBinary).not.toHaveBeenCalled();
   return { p1, r: await harness.callTool('untappd_checkin', { ...args, confirmToken: p1.confirmToken }) };

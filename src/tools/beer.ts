@@ -97,7 +97,7 @@ export function registerBeerTools(server: McpServer, client: UntappdClient, cach
       description:
         'Get the recent public check-ins for a beer by its bid — who drank it, their rating, comment, and venue. ' +
         'Page backwards with max_id (the pagination.max_id from a prior call). Read-only.',
-      annotations: toolAnnotations({ title: 'Get recent check-ins for a beer', readOnly: true, idempotent: false, openWorld: true }),
+      annotations: toolAnnotations({ title: 'Get recent check-ins for a beer', readOnly: true, openWorld: true }),
       _meta: foodMeta('lookup'),
       inputSchema: z.object({
         bid: BidSchema,
