@@ -17,6 +17,7 @@ import { registerFavoriteTools } from '../src/tools/favorites.js';
 import { registerTripTools } from '../src/tools/trip.js';
 import { registerMenuTools } from '../src/tools/menu.js';
 import { createTestHarness } from './helpers.js';
+import { expectMintHintContract, mintHintReport, type ListedTool } from '@chrischall/mcp-utils/test';
 
 /**
  * Context-group hints (`_meta.mint`, the mcp-host context-groups contract),
@@ -62,13 +63,6 @@ async function served(): Promise<{ tools: Listed[]; h: Awaited<ReturnType<typeof
 afterAll(async () => {
   if (harness) await harness.close();
 });
-
-const DOMAINS = ['school', 'home', 'work', 'family', 'health', 'money', 'travel', 'food'];
-const INTENTS = ['whats-new', 'whats-due', 'whats-on', 'lookup', 'turn-on-off', 'send', 'change', 'other'];
-const READ_INTENTS = ['whats-new', 'whats-due', 'whats-on', 'lookup'];
-const WRITE_INTENTS = ['turn-on-off', 'send', 'change', 'other'];
-const CANONICAL_INTENTS = ['whats-new', 'whats-due', 'whats-on'];
-const KEYS = ['domain', 'intent', 'canonical', 'subject', 'when', 'aliases'];
 
 /** The intent every tool declares — this table is the assertion, so a new tool cannot skip the decision. */
 const EXPECTED_INTENT: Record<string, string> = {
@@ -140,10 +134,9 @@ const EXPECTED_INTENT: Record<string, string> = {
 };
 
 describe('_meta.mint on tools/list', () => {
-  it('names every served tool but the healthcheck, so a new tool cannot skip the decision', async () => {
+  it('meets the mcp-host hint contract: one food domain, valid fields, ≤ 1 canonical per intent, a hint on every tool', async () => {
     const { tools } = await served();
-    const names = tools.map((t) => t.name).filter((n) => !n.endsWith('_healthcheck'));
-    expect(names.sort()).toEqual(Object.keys(EXPECTED_INTENT).sort());
+    expectMintHintContract(tools as ListedTool[], { prefix: 'untappd', domain: 'food' });
   });
 
   it('the healthcheck joins no group', async () => {
@@ -151,56 +144,18 @@ describe('_meta.mint on tools/list', () => {
     expect(tools.find((t) => t.name === 'untappd_healthcheck')?._meta?.mint).toBeUndefined();
   });
 
-  it.each(Object.entries(EXPECTED_INTENT))('%s declares domain food and intent %s', async (name, intent) => {
+  it('declares exactly the intent table: a new tool cannot skip the decision', async () => {
     const { tools } = await served();
-    const mint = tools.find((t) => t.name === name)?._meta?.mint;
-    expect(mint, name).toBeDefined();
-    expect(mint!.domain).toBe('food');
-    expect(mint!.intent).toBe(intent);
+    const expected: Record<string, string[]> = {};
+    for (const [name, intent] of Object.entries(EXPECTED_INTENT)) (expected[intent] ??= []).push(name);
+    const { byIntent } = mintHintReport(tools as ListedTool[], { prefix: 'untappd' });
+    const sorted = (r: Record<string, string[]>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, [...v].sort()]).sort());
+    expect(sorted(byIntent)).toEqual(sorted(expected));
   });
 
-  it('every hint is shaped per the host contract', async () => {
+  it('only the friend feed is canonical (whats-new)', async () => {
     const { tools } = await served();
-    for (const t of tools) {
-      if (t.name.endsWith('_healthcheck')) continue;
-      const m = t._meta!.mint!;
-      const props = t.inputSchema.properties ?? {};
-      expect(Object.keys(m).filter((k) => !KEYS.includes(k)), t.name).toEqual([]);
-      expect(DOMAINS, t.name).toContain(m.domain);
-      expect(INTENTS, t.name).toContain(m.intent);
-      // A read declares a read intent; a write a write intent.
-      expect(t.annotations?.readOnlyHint ? READ_INTENTS : WRITE_INTENTS, t.name).toContain(m.intent);
-      if ('canonical' in m) {
-        expect(m.canonical, t.name).toBe(true);
-        expect(t.annotations?.readOnlyHint, t.name).toBe(true);
-        expect(CANONICAL_INTENTS, t.name).toContain(m.intent);
-      }
-      if ('subject' in m) expect(props, t.name).toHaveProperty(m.subject);
-      if ('when' in m) {
-        expect(Object.keys(m.when).sort(), t.name).toEqual(['end', 'start']);
-        expect(props, t.name).toHaveProperty(m.when.start);
-        expect(props, t.name).toHaveProperty(m.when.end);
-      }
-      if ('aliases' in m) {
-        expect(m.aliases.length, t.name).toBeGreaterThan(0);
-        expect(m.aliases.length, t.name).toBeLessThanOrEqual(8);
-        for (const a of m.aliases as string[]) {
-          expect(a.length, t.name).toBeLessThanOrEqual(40);
-          expect(a, t.name).toBe(a.toLowerCase());
-          // The words a person says, not a tool name.
-          expect(a, t.name).not.toMatch(/untappd_|_/);
-        }
-      }
-    }
-  });
-
-  it('at most one canonical read per intent, and only the friend feed is canonical (whats-new)', async () => {
-    const { tools } = await served();
-    const canonical = tools.filter((t) => t._meta?.mint?.canonical === true);
-    for (const intent of CANONICAL_INTENTS) {
-      expect(canonical.filter((t) => t._meta!.mint!.intent === intent).length, intent).toBeLessThanOrEqual(1);
-    }
-    expect(canonical.map((t) => [t.name, t._meta!.mint!.intent])).toEqual([['untappd_activity_feed', 'whats-new']]);
+    expect(mintHintReport(tools as ListedTool[], { prefix: 'untappd' }).canonical).toEqual(['untappd_activity_feed']);
   });
 
   it('the friend feed takes no subject or range: Untappd lists no subjects to fan out over', async () => {

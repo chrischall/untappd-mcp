@@ -7,6 +7,7 @@ import { UntappdClient } from '../../src/client.js';
 import { registerCheckinTools } from '../../src/tools/checkin.js';
 import { registerWishlistTools } from '../../src/tools/wishlist.js';
 import { createTestHarness } from '../helpers.js';
+import { confirmPreview } from '@chrischall/mcp-utils/test';
 
 const client = new UntappdClient({ loginName: 'me' });
 const write = vi.spyOn(client, 'write').mockResolvedValue(undefined as never);
@@ -56,9 +57,7 @@ function preview(result: unknown): Record<string, unknown> {
 
 /** Phase 1 (asserting it is a preview that writes nothing), then phase 2 with its token. */
 async function confirmed(tool: string, args: Record<string, unknown>) {
-  const p1 = parse((await harness.callTool(tool, args)) as never);
-  expect(p1.status).toBe('confirmation-required');
-  expect(typeof p1.confirmToken).toBe('string');
+  const p1 = await confirmPreview(harness, tool, args);
   expect(write).not.toHaveBeenCalled();
   expect(putBinary).not.toHaveBeenCalled();
   return harness.callTool(tool, { ...args, confirmToken: p1.confirmToken });
