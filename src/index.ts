@@ -3,6 +3,7 @@ import { runMcp } from '@chrischall/mcp-utils';
 import { VERSION } from './version.js';
 import { SERVER_INSTRUCTIONS } from './instructions.js';
 import { UntappdClient } from './client.js';
+import { createTokenCache } from './token-cache.js';
 import { registerBeerTools } from './tools/beer.js';
 import { registerBreweryTools } from './tools/brewery.js';
 import { registerVenueTools } from './tools/venue.js';
@@ -25,7 +26,9 @@ import type { CacheStore } from './cache/store.js';
 // Build the env-based client once and inject it into each registrar. The
 // constructor defers its config error, so the server still boots (and answers
 // the host's install-time tools/list probe) when credentials are absent.
-const client = new UntappdClient();
+// A token it mints by logging in is saved across restarts (UNTAPPD_SESSION_CACHE
+// =false turns that off), so a cold start spends no call on a login.
+const client = new UntappdClient({ tokenCache: createTokenCache() });
 
 // The stdio server backs the cache with a local `node:sqlite` file, opened lazily
 // on first cache-tool use so the server still boots when no path is configured.

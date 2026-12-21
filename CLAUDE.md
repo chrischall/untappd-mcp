@@ -63,6 +63,11 @@ Two auth quirks worth knowing:
   re-minted. Keep those two cases distinct if you touch the 401 branch, and
   don't answer a stale token by adding stored passwords.
 
+A token the client MINTS is saved across restarts (`src/token-cache.ts`, 0600 under
+`MCP_DATA_DIR`/`HOME`, bound to a salted digest of username + password + client id) and read
+once per process, so a cold start spends no call on xauth. The 401 branch and a failed login
+clear it. A supplied token never touches the file.
+
 ## Untappd v4 API quirks
 
 - **~100 calls/hour rate limit** per token. This constrains the whole design:
