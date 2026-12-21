@@ -132,6 +132,12 @@ export interface XauthOptions {
 }
 
 /**
+ * Untappd answered the login and refused it (bad credentials, or two-factor), as
+ * opposed to a login that merely failed: a 5xx, a 429, a timeout.
+ */
+class LoginRefusedError extends McpToolError {}
+
+/**
  * Performs the one-shot Untappd xauth login POST (username/password →
  * access token). Standalone so it can be reused both by `UntappdClient`'s
  * own on-demand login and by any login flow that authenticates a user before
@@ -161,7 +167,7 @@ export async function xauthLogin(creds: XauthCredentials, opts: XauthOptions = {
   const text = await res.text();
   if (!res.ok) {
     if (res.status === 401 || res.status === 400) {
-      throw createHelpfulError(`Untappd login failed (${res.status}).`, {
+      throw new LoginRefusedError(`Untappd login failed (${res.status}).`, {
         hint: 'Check UNTAPPD_USERNAME / UNTAPPD_PASSWORD, and that UNTAPPD_CLIENT_ID / UNTAPPD_CLIENT_SECRET are the mobile app credentials.',
       });
     }
@@ -175,7 +181,7 @@ export async function xauthLogin(creds: XauthCredentials, opts: XauthOptions = {
   }
   const token = data?.response?.access_token;
   if (!token) {
-    throw createHelpfulError('Untappd login did not return an access token.', {
+    throw new LoginRefusedError('Untappd login did not return an access token.', {
       hint: data?.response?.two_factor_enabled
         ? 'This account has two-factor authentication enabled, which xauth login cannot satisfy.'
         : 'The credentials may be incorrect.',
@@ -390,9 +396,9 @@ export class UntappdClient {
         userAgent: this.userAgent,
       });
     } catch (err) {
-      // Whatever was saved is not worth reading back: either it was already
-      // refused, or it was minted with credentials that no longer log in.
-      this.forgetToken();
+      // Only a refusal says anything about the saved token. A 5xx, 429 or timeout
+      // does not, and another process may have just saved a good one.
+      if (err instanceof LoginRefusedError) this.forgetToken();
       throw err;
     }
     this.token = token;
@@ -506,8 +512,12 @@ export class UntappdClient {
           },
         );
       }
-      this.token = null;
-      this.forgetToken();
+      // Drop only the token this request carried. A 401 can arrive after a
+      // concurrent request already replaced it, and the new one is good.
+      if (this.token === token) {
+        this.token = null;
+        this.forgetToken();
+      }
       return this.request<T>(method, path, opts, true);
     }
     return this.parseJson<T>(res, method, path);

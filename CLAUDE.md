@@ -65,8 +65,10 @@ Two auth quirks worth knowing:
 
 A token the client MINTS is saved across restarts (`src/token-cache.ts`, 0600 under
 `MCP_DATA_DIR`/`HOME`, bound to a salted digest of username + password + client id) and read
-once per process, so a cold start spends no call on xauth. The 401 branch and a failed login
-clear it. A supplied token never touches the file.
+once per process, so a cold start spends no call on xauth. It is cleared by a 401 for the token
+currently held (a late 401 for one already replaced must not drop the new one) and by a login
+Untappd REFUSES (`LoginRefusedError`), never by a 5xx/429/timeout. A supplied token never touches
+the file.
 
 ## Untappd v4 API quirks
 

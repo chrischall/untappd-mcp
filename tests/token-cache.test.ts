@@ -106,6 +106,64 @@ describe('the access token survives a restart', () => {
     expect(() => readFileSync(file, 'utf8')).toThrow();
   });
 
+  it('keeps the new token when a 401 for the old one arrives late', async () => {
+    let minted = 0;
+    let releaseSlow!: () => void;
+    const slowGate = new Promise<void>((resolve) => (releaseSlow = resolve));
+    const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
+      if (String(url).includes('/v4/xauth')) return json({ response: { access_token: `NEW${++minted}` } });
+      const auth = (init?.headers as Record<string, string>).Authorization;
+      if (auth === 'Bearer STALE') {
+        if (String(url).includes('/slow')) await slowGate;
+        return json({ meta: { code: 401 } }, 401);
+      }
+      return json({ meta: { code: 200 }, response: {} });
+    }) as unknown as typeof fetch;
+    cache()!.save({ session: { accessToken: 'STALE' }, sessionAt: 1 });
+    const c = new UntappdClient({ ...CREDS, fetchImpl, tokenCache: cache() });
+
+    const slow = c.get('/slow');
+    await c.get('/fast'); // refused, logs in, saves NEW1
+    releaseSlow();
+    await slow;
+
+    expect(minted).toBe(1);
+    expect(cache()!.load()?.session.accessToken).toBe('NEW1');
+  });
+
+  // Another process sharing the file can log in and save while our own login is failing.
+  const loginFailing = (respond: () => Response) => {
+    const fetchImpl = (async () => {
+      cache()!.save({ session: { accessToken: 'OTHER' }, sessionAt: 1 });
+      return respond();
+    }) as unknown as typeof fetch;
+    return new UntappdClient({ ...CREDS, fetchImpl, tokenCache: cache() }).get('/user/info/chris');
+  };
+
+  it.each<[string, () => Response]>([
+    ['a 500', () => json({}, 500)],
+    ['a 429', () => json({}, 429)],
+    ['a non-JSON answer', () => new Response('<html>', { status: 200 })],
+    [
+      'an unreachable service',
+      () => {
+        throw new TypeError('fetch failed');
+      },
+    ],
+  ])('keeps the saved token when the login fails with %s', async (_what, respond) => {
+    await expect(loginFailing(respond)).rejects.toThrow();
+    expect(cache()!.load()?.session.accessToken).toBe('OTHER');
+  });
+
+  it.each<[string, () => Response]>([
+    ['a 400', () => json({}, 400)],
+    ['a 401', () => json({}, 401)],
+    ['no token (two-factor)', () => json({ response: { two_factor_enabled: true } })],
+  ])('clears the saved token when the login is refused with %s', async (_what, respond) => {
+    await expect(loginFailing(respond)).rejects.toThrow(/login/);
+    expect(cache()!.load()).toBeNull();
+  });
+
   it('neither reads nor writes the file when UNTAPPD_ACCESS_TOKEN supplies the token', async () => {
     const u = untappd();
     await client(u).get('/user/info/chris'); // saves TOK1
