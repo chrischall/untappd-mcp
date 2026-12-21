@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.2](https://github.com/chrischall/untappd-mcp/compare/v2.8.1...v2.8.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **auth:** keep the access token across restarts instead of logging in each time ([#287](https://github.com/chrischall/untappd-mcp/issues/287)) ([b43e751](https://github.com/chrischall/untappd-mcp/commit/b43e7515ae4d6add7e7fcb99f01f682d4f03a7c9))
+
 ## [2.8.1](https://github.com/chrischall/untappd-mcp/compare/v2.8.0...v2.8.1) (2026-12-16)
 
 
