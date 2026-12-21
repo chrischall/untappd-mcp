@@ -20,8 +20,11 @@ calls the v4 API. This server reproduces that, except where the token goes:
 - Writes carry it as an `Authorization: Bearer` header (with the app's client
   credentials in the query), matching the app's real requests.
 
-The token is fetched on demand, cached in memory, and refreshed automatically if
-it goes stale.
+The token is fetched on demand and refreshed automatically if it goes stale. A
+token minted by logging in is also saved (0600, under `$MCP_DATA_DIR` or
+`$HOME`, in `.untappd-mcp/session.json`; never the password), so a restart
+reuses it instead of logging in again. A token you supply with
+`UNTAPPD_ACCESS_TOKEN` is never written.
 
 ## Configuration
 
@@ -32,6 +35,8 @@ it goes stale.
 | `UNTAPPD_PASSWORD` | if no token | Your Untappd password (used only for the xauth login that mints a token). |
 | `UNTAPPD_CLIENT_ID` | for login & writes | The Untappd mobile app client id (see below). A pre-seeded access token can read without it. |
 | `UNTAPPD_CLIENT_SECRET` | for login & writes | The Untappd mobile app client secret. |
+| `UNTAPPD_SESSION_CACHE` | no | `false` keeps a minted token in memory only. Default on: it is saved so a restart does not log in again. |
+| `UNTAPPD_SESSION_FILE` | no | Where that token is saved. Default `$MCP_DATA_DIR/.untappd-mcp/session.json`, else under `$HOME`; written 0600, bound to the username, password and client id. |
 | `UNTAPPD_DEVICE_ID` | no | Stable device UUID the token is keyed to (a default is provided). |
 | `UNTAPPD_UTV` | no | API version param (default `4.0.0`). |
 | `UNTAPPD_USER_AGENT` | no | Override the User-Agent (default mimics the app). |

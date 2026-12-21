@@ -38,6 +38,18 @@
           "isSecret": true
         },
         {
+          "name": "UNTAPPD_SESSION_CACHE",
+          "description": "Set to false to keep the sign-in in memory only and sign in again on every process start. Defaults to enabled.",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "UNTAPPD_SESSION_FILE",
+          "description": "Absolute path for the saved sign-in. Defaults to $MCP_DATA_DIR/.untappd-mcp/session.json (else under $HOME).",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
           "name": "UNTAPPD_CLIENT_ID",
           "description": "Untappd mobile app client id (obtained by intercepting the app; see README). Needed to log in with username/password and for every write; a pre-seeded access token can read without it.",
           "isRequired": false,

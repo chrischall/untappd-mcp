@@ -17,6 +17,8 @@ import {
   observeResponse,
   type ApiCallObservation,
 } from './ratelimit.js';
+import type { PersistedCookieSession, SyncStatePersistence } from '@chrischall/mcp-utils/session';
+import { reportCacheWriteFailure, type StoredToken } from './token-cache.js';
 
 // Load .env for local (Node) dev; silently skip if dotenv is unavailable (e.g.
 // the mcpb bundle). `loadDotenvSafely` swallows a missing dotenv module and
@@ -65,6 +67,11 @@ export interface ClientOptions {
   password?: string;
   /** Default username for user-scoped tools; defaults to `username`. */
   loginName?: string;
+  /**
+   * Where a token this client MINTS is kept between restarts (`createTokenCache`),
+   * or `null`/absent to keep it in memory only. Ignored when a token is supplied.
+   */
+  tokenCache?: SyncStatePersistence<PersistedCookieSession<StoredToken>> | null;
 }
 
 // Statuses whose Response may not carry a body (the constructor rejects one).
@@ -125,6 +132,12 @@ export interface XauthOptions {
 }
 
 /**
+ * Untappd answered the login and refused it (bad credentials, or two-factor), as
+ * opposed to a login that merely failed: a 5xx, a 429, a timeout.
+ */
+class LoginRefusedError extends McpToolError {}
+
+/**
  * Performs the one-shot Untappd xauth login POST (username/password →
  * access token). Standalone so it can be reused both by `UntappdClient`'s
  * own on-demand login and by any login flow that authenticates a user before
@@ -154,7 +167,7 @@ export async function xauthLogin(creds: XauthCredentials, opts: XauthOptions = {
   const text = await res.text();
   if (!res.ok) {
     if (res.status === 401 || res.status === 400) {
-      throw createHelpfulError(`Untappd login failed (${res.status}).`, {
+      throw new LoginRefusedError(`Untappd login failed (${res.status}).`, {
         hint: 'Check UNTAPPD_USERNAME / UNTAPPD_PASSWORD, and that UNTAPPD_CLIENT_ID / UNTAPPD_CLIENT_SECRET are the mobile app credentials.',
       });
     }
@@ -168,7 +181,7 @@ export async function xauthLogin(creds: XauthCredentials, opts: XauthOptions = {
   }
   const token = data?.response?.access_token;
   if (!token) {
-    throw createHelpfulError('Untappd login did not return an access token.', {
+    throw new LoginRefusedError('Untappd login did not return an access token.', {
       hint: data?.response?.two_factor_enabled
         ? 'This account has two-factor authentication enabled, which xauth login cannot satisfy.'
         : 'The credentials may be incorrect.',
@@ -223,6 +236,9 @@ export class UntappdClient {
   readonly rateLimit = new RateLimitTracker();
   private readonly apiCallListeners: Array<(o: ApiCallObservation) => void> = [];
   private tokenIsSupplied: boolean;
+  private readonly tokenCache: SyncStatePersistence<PersistedCookieSession<StoredToken>> | null;
+  /** The saved token is read once per process; after that memory is the truth. */
+  private tokenRestored = false;
 
   /**
    * Defer the config error so the server can still start (and respond to the
@@ -245,6 +261,8 @@ export class UntappdClient {
     this.username = opts.username ?? readEnvVar('UNTAPPD_USERNAME') ?? null;
     this.password = opts.password ?? readEnvVar('UNTAPPD_PASSWORD') ?? null;
     this._loginName = opts.loginName ?? this.username;
+    // A supplied token is held as given: the cache is only for one we mint.
+    this.tokenCache = this.tokenIsSupplied ? null : (opts.tokenCache ?? null);
   }
 
   /**
@@ -355,6 +373,10 @@ export class UntappdClient {
    */
   private async ensureToken(): Promise<string> {
     if (this.token) return this.token;
+    // A token an earlier run minted costs no call: a restart reuses it until
+    // Untappd refuses it (the 401 branch in request()).
+    const saved = this.restoreToken();
+    if (saved) return saved;
     if (!this.loginInFlight) {
       this.loginInFlight = this.login().finally(() => {
         this.loginInFlight = null;
@@ -365,15 +387,53 @@ export class UntappdClient {
 
   private async login(): Promise<string> {
     const c = this.requireLogin();
-    const token = await xauthLogin(c, {
-      fetchImpl: this.fetchImpl,
-      utv: this.utv,
-      deviceUdid: this.deviceUdid,
-      userAgent: this.userAgent,
-    });
+    let token: string;
+    try {
+      token = await xauthLogin(c, {
+        fetchImpl: this.fetchImpl,
+        utv: this.utv,
+        deviceUdid: this.deviceUdid,
+        userAgent: this.userAgent,
+      });
+    } catch (err) {
+      // Only a refusal says anything about the saved token. A 5xx, 429 or timeout
+      // does not, and another process may have just saved a good one.
+      if (err instanceof LoginRefusedError) this.forgetToken();
+      throw err;
+    }
     this.token = token;
     this.tokenIsSupplied = false;
+    this.saveToken(token);
     return token;
+  }
+
+  /** The token an earlier run saved, read at most once per process. */
+  private restoreToken(): string | null {
+    if (this.tokenRestored || this.tokenCache === null) return null;
+    this.tokenRestored = true;
+    const rec = this.tokenCache.load();
+    if (rec === null) return null;
+    this.token = rec.session.accessToken;
+    return this.token;
+  }
+
+  /** Save a freshly minted token. A failed write is reported, never fatal. */
+  private saveToken(token: string): void {
+    this.tokenRestored = true;
+    try {
+      this.tokenCache?.save({ session: { accessToken: token }, sessionAt: Date.now() });
+    } catch (err) {
+      reportCacheWriteFailure(err);
+    }
+  }
+
+  /** Delete the saved token, so a refused one is never read back. */
+  private forgetToken(): void {
+    try {
+      this.tokenCache?.clear();
+    } catch (err) {
+      reportCacheWriteFailure(err);
+    }
   }
 
   private async parseJson<T>(res: Response, method: string, path: string): Promise<T> {
@@ -452,7 +512,12 @@ export class UntappdClient {
           },
         );
       }
-      this.token = null;
+      // Drop only the token this request carried. A 401 can arrive after a
+      // concurrent request already replaced it, and the new one is good.
+      if (this.token === token) {
+        this.token = null;
+        this.forgetToken();
+      }
       return this.request<T>(method, path, opts, true);
     }
     return this.parseJson<T>(res, method, path);

@@ -57,6 +57,18 @@ env:
     help: >-
       Path to the on-disk check-in cache (defaults to
       ~/.untappd-mcp/checkins.db). Relates to state.dataDir below.
+  - name: UNTAPPD_SESSION_CACHE
+    required: false
+    help: >-
+      Set to false to keep a token this server mints in memory only, so every
+      process start logs in again. Default on: the token is saved under the
+      data dir, bound to the login that made it, and never with the password.
+      Not used when UNTAPPD_ACCESS_TOKEN supplies the token.
+  - name: UNTAPPD_SESSION_FILE
+    required: false
+    help: >-
+      Absolute path for the saved access token. Defaults to
+      $MCP_DATA_DIR/.untappd-mcp/session.json.
   - name: UNTAPPD_DEVICE_ID
     required: false
     help: >-
@@ -78,9 +90,9 @@ state:
   reason: >-
     Persists the check-in cache SQLite database (UNTAPPD_CACHE_DB, default
     ~/.untappd-mcp/checkins.db) under $HOME. Without it every cold start begins
-    with an empty cache and has to re-sync from the API. The access token is
-    NOT persisted — it is held in memory only — so this is about avoiding
-    repeated syncs, not about surviving authentication.
+    with an empty cache and has to re-sync from the API. It also holds the
+    access token a login mints (UNTAPPD_SESSION_CACHE), so a cold start
+    spends no call of the hourly budget on logging in again.
 egress:
   allow:
     # Only hosts the SERVER process actually fetches. Hosts that appear
