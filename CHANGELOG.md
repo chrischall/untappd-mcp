@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.8.3](https://github.com/chrischall/untappd-mcp/compare/v2.8.2...v2.8.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#290](https://github.com/chrischall/untappd-mcp/issues/290)) ([09e5b59](https://github.com/chrischall/untappd-mcp/commit/09e5b5938c643a617257d302879357b61583820e))
+* **deps:** bump @modelcontextprotocol/server from 2.5.0 to 2.6.0 in the production-dependencies group ([#293](https://github.com/chrischall/untappd-mcp/issues/293)) ([d5a5d2b](https://github.com/chrischall/untappd-mcp/commit/d5a5d2b471d8295bd002985190015690cd71de1b))
+
 ## [2.8.2](https://github.com/chrischall/untappd-mcp/compare/v2.8.1...v2.8.2) (2026-12-21)
 
 
